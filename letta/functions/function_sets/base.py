@@ -275,6 +275,22 @@ def core_memory_replace(agent_state: "AgentState", label: str, old_content: str,
     return None
 
 
+def memory_read(agent_state: "AgentState", label: Optional[str] = None) -> str:  # type: ignore
+    """
+    Read the current state of memory blocks.
+
+    The memory shown in the system prompt is a snapshot from session initialization.
+    Use this tool to see the current state of memory after any updates you have made.
+
+    Args:
+        label (str, optional): Specific memory block to read. If not provided, returns all blocks.
+
+    Returns:
+        str: Current content of the requested memory block(s).
+    """
+    raise NotImplementedError("This should never be invoked directly. Contact Letta if you see this error message.")
+
+
 def rethink_memory(agent_state: "AgentState", new_memory: str, target_block_label: str) -> None:
     """
     Rewrite memory block for the main agent, new_memory should contain all current information from the block that is not outdated or inconsistent, integrating any new information, resulting in a new memory block that is organized, readable, and comprehensive.

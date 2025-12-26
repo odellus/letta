@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(docker container ls)",
+      "Bash(grep:*)",
+      "Bash(docker logs letta-proj-letta_db-1)",
+      "Bash(docker exec letta-proj-letta_db-1 psql -U letta -d letta -c \"\\dt\")",
+      "Bash(docker exec letta-proj-letta_db-1 psql -U letta -d letta -c \"SELECT COUNT(*) FROM messages; SELECT COUNT(*) FROM archival_passages; SELECT COUNT(*) FROM block;\")"
+    ]
+  }
+}

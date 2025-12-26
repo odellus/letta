@@ -90,6 +90,9 @@ class Agent(SqlalchemyBase, OrganizationMixin, ProjectMixin, TemplateEntityMixin
     enable_sleeptime: Mapped[Optional[bool]] = mapped_column(
         Boolean, doc="If set to True, memory management will move to a background agent thread."
     )
+    kv_cache_friendly: Mapped[Optional[bool]] = mapped_column(
+        Boolean, doc="If set to True, the system prompt will remain immutable between compactions to preserve KV cache for local LLMs."
+    )
 
     # Run metrics
     last_run_completion: Mapped[Optional[datetime]] = mapped_column(
@@ -240,6 +243,7 @@ class Agent(SqlalchemyBase, OrganizationMixin, ProjectMixin, TemplateEntityMixin
             "created_at": self.created_at,
             "updated_at": self.updated_at,
             "enable_sleeptime": self.enable_sleeptime,
+            "kv_cache_friendly": self.kv_cache_friendly,
             "response_format": self.response_format,
             "last_run_completion": self.last_run_completion,
             "last_run_duration_ms": self.last_run_duration_ms,
@@ -348,6 +352,7 @@ class Agent(SqlalchemyBase, OrganizationMixin, ProjectMixin, TemplateEntityMixin
             "updated_at": self.updated_at,
             "timezone": self.timezone,
             "enable_sleeptime": self.enable_sleeptime,
+            "kv_cache_friendly": self.kv_cache_friendly,
             "response_format": self.response_format,
             "last_run_completion": self.last_run_completion,
             "last_run_duration_ms": self.last_run_duration_ms,

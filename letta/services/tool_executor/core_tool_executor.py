@@ -46,6 +46,7 @@ class LettaCoreToolExecutor(ToolExecutor):
             "archival_memory_insert": self.archival_memory_insert,
             "core_memory_append": self.core_memory_append,
             "core_memory_replace": self.core_memory_replace,
+            "memory_read": self.memory_read,
             "memory_replace": self.memory_replace,
             "memory_insert": self.memory_insert,
             "memory_apply_patch": self.memory_apply_patch,
@@ -317,14 +318,17 @@ class LettaCoreToolExecutor(ToolExecutor):
         await self.agent_manager.rebuild_system_prompt_async(agent_id=agent_state.id, actor=actor, force=True)
         return None
 
-    async def core_memory_append(self, agent_state: AgentState, actor: User, label: str, content: str) -> Optional[str]:
-        if agent_state.memory.get_block(label).read_only:
+    async def core_memory_append(self, agent_state: AgentState, actor: User, label: str, content: str) -> str:
+        block = agent_state.memory.get_block(label)
+        if block.read_only:
             raise ValueError(f"{READ_ONLY_BLOCK_EDIT_ERROR}")
-        current_value = str(agent_state.memory.get_block(label).value)
+        current_value = str(block.value)
         new_value = current_value + "\n" + str(content)
         agent_state.memory.update_block_value(label=label, value=new_value)
         await self.agent_manager.update_memory_if_changed_async(agent_id=agent_state.id, new_memory=agent_state.memory, actor=actor)
-        return None
+
+        # Return diff-style response so agent can track changes
+        return f"Memory block '{label}' updated.\nOperation: append\nContent added: {content}\nCharacters: {len(new_value)}/{block.limit}"
 
     async def core_memory_replace(
         self,
@@ -333,16 +337,50 @@ class LettaCoreToolExecutor(ToolExecutor):
         label: str,
         old_content: str,
         new_content: str,
-    ) -> Optional[str]:
-        if agent_state.memory.get_block(label).read_only:
+    ) -> str:
+        block = agent_state.memory.get_block(label)
+        if block.read_only:
             raise ValueError(f"{READ_ONLY_BLOCK_EDIT_ERROR}")
-        current_value = str(agent_state.memory.get_block(label).value)
+        current_value = str(block.value)
         if old_content not in current_value:
             raise ValueError(f"Old content '{old_content}' not found in memory block '{label}'")
         new_value = current_value.replace(str(old_content), str(new_content))
         agent_state.memory.update_block_value(label=label, value=new_value)
         await self.agent_manager.update_memory_if_changed_async(agent_id=agent_state.id, new_memory=agent_state.memory, actor=actor)
-        return None
+
+        # Return diff-style response so agent can track changes
+        return (
+            f"Memory block '{label}' updated.\n"
+            f"Operation: replace\n"
+            f"Old content: {old_content}\n"
+            f"New content: {new_content}\n"
+            f"Characters: {len(new_value)}/{block.limit}"
+        )
+
+    async def memory_read(self, agent_state: AgentState, actor: User, label: Optional[str] = None) -> str:
+        """Read current memory state from database.
+
+        The memory shown in the system prompt is a snapshot from session start.
+        Use this tool to see the current state of memory blocks after updates.
+
+        Args:
+            label: Specific block to read, or None for all blocks
+
+        Returns:
+            Current block content(s) from memory
+        """
+        if label:
+            block = agent_state.memory.get_block(label)
+            if block is None:
+                raise ValueError(f"Memory block '{label}' not found")
+            return f"Memory block '{label}':\nCharacters: {len(block.value)}/{block.limit}\n---\n{block.value}"
+        else:
+            # Return all blocks
+            result_parts = []
+            for lbl in agent_state.memory.list_block_labels():
+                block = agent_state.memory.get_block(lbl)
+                result_parts.append(f"[{lbl}] ({len(block.value)}/{block.limit} chars):\n{block.value}")
+            return "\n\n".join(result_parts)
 
     async def memory_replace(self, agent_state: AgentState, actor: User, label: str, old_str: str, new_str: str) -> str:
         if agent_state.memory.get_block(label).read_only:

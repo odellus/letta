@@ -502,6 +502,7 @@ class AgentManager:
                     base_template_id=agent_create.base_template_id,
                     message_buffer_autoclear=agent_create.message_buffer_autoclear,
                     enable_sleeptime=agent_create.enable_sleeptime,
+                    kv_cache_friendly=agent_create.kv_cache_friendly,
                     response_format=agent_create.response_format,
                     created_by_id=actor.id,
                     last_updated_by_id=actor.id,
@@ -760,6 +761,7 @@ class AgentManager:
                 "base_template_id": agent_update.base_template_id,
                 "message_buffer_autoclear": agent_update.message_buffer_autoclear,
                 "enable_sleeptime": agent_update.enable_sleeptime,
+                "kv_cache_friendly": agent_update.kv_cache_friendly,
                 "response_format": agent_update.response_format,
                 "last_run_completion": agent_update.last_run_completion,
                 "last_run_duration_ms": agent_update.last_run_duration_ms,
@@ -1400,6 +1402,7 @@ class AgentManager:
             timezone=agent_state.timezone,
             previous_message_count=num_messages - len(agent_state.message_ids),
             archival_memory_size=num_archival_memories,
+            kv_cache_friendly=agent_state.kv_cache_friendly or False,
         )
 
         diff = united_diff(curr_system_message_openai["content"], new_system_message_str)
@@ -1591,10 +1594,14 @@ class AgentManager:
                 agent_type=agent_state.agent_type,
             )
 
-            # NOTE: don't do this since re-buildin the memory is handled at the start of the step
+            # NOTE: don't do this since re-building the memory is handled at the start of the step
             # rebuild memory - this records the last edited timestamp of the memory
             # TODO: pass in update timestamp from block edit time
-            await self.rebuild_system_prompt_async(agent_id=agent_id, actor=actor)
+            # Skip system prompt rebuild if kv_cache_friendly mode is enabled.
+            # In that mode, memory updates are tracked via tool responses and
+            # the system prompt is only rebuilt at compaction time.
+            if not agent_state.kv_cache_friendly:
+                await self.rebuild_system_prompt_async(agent_id=agent_id, actor=actor)
 
         return agent_state
 

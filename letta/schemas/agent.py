@@ -135,6 +135,10 @@ class AgentState(OrmMetadataBase, validate_assignment=True):
         None,
         description="If set to True, memory management will move to a background agent thread.",
     )
+    kv_cache_friendly: Optional[bool] = Field(
+        False,
+        description="If set to True, the system prompt will remain immutable between compactions to preserve KV cache for local LLMs. Memory updates will be reflected in tool responses instead of system prompt changes.",
+    )
 
     multi_agent_group: Optional[Group] = Field(
         None, description="Deprecated: Use `managed_group` field instead. The multi-agent group that this agent manages.", deprecated=True
@@ -307,6 +311,9 @@ class CreateAgent(BaseModel, validate_assignment=True):  #
         description="If set to True, the agent will not remember previous messages (though the agent will still retain state via core memory blocks and archival/recall memory). Not recommended unless you have an advanced use case.",
     )
     enable_sleeptime: Optional[bool] = Field(None, description="If set to True, memory management will move to a background agent thread.")
+    kv_cache_friendly: Optional[bool] = Field(
+        None, description="If set to True, the system prompt will remain immutable between compactions to preserve KV cache for local LLMs."
+    )
     response_format: Optional[ResponseFormatUnion] = Field(
         None,
         description="Deprecated: Use `model_settings` field to configure response format instead. The response format for the agent.",
@@ -473,6 +480,9 @@ class UpdateAgent(BaseModel):
     )
 
     enable_sleeptime: Optional[bool] = Field(None, description="If set to True, memory management will move to a background agent thread.")
+    kv_cache_friendly: Optional[bool] = Field(
+        None, description="If set to True, the system prompt will remain immutable between compactions to preserve KV cache for local LLMs."
+    )
     last_run_completion: Optional[datetime] = Field(None, description="The timestamp when the agent last completed a run.")
     last_run_duration_ms: Optional[int] = Field(None, description="The duration in milliseconds of the agent's last run.")
     last_stop_reason: Optional[StopReasonType] = Field(None, description="The stop reason from the agent's last run.")

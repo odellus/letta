@@ -170,6 +170,7 @@ class BaseAgent(ABC):
                 previous_message_count=num_messages - len(in_context_messages),
                 archival_memory_size=num_archival_memories,
                 archive_tags=archive_tags,
+                kv_cache_friendly=agent_state.kv_cache_friendly or False,
             )
 
             diff = united_diff(curr_system_message_text, new_system_message_str)

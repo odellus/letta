@@ -89,12 +89,25 @@ class Summarizer:
                              (could be appended to the conversation if desired)
         """
         if self.mode == SummarizationMode.STATIC_MESSAGE_BUFFER:
-            return self._static_buffer_summarization(
+            result_messages, was_summarized = self._static_buffer_summarization(
                 in_context_messages,
                 new_letta_messages,
                 force=force,
                 clear=clear,
             )
+            # For kv_cache_friendly mode, rebuild the system message with current memory at compaction
+            if was_summarized and self.agent_manager and self.agent_id and self.actor:
+                agent_state = await self.agent_manager.get_agent_by_id_async(agent_id=self.agent_id, actor=self.actor)
+                if agent_state.kv_cache_friendly:
+                    _, new_system_message, _, _ = await self.agent_manager.rebuild_system_prompt_async(
+                        agent_id=self.agent_id,
+                        actor=self.actor,
+                        force=True,
+                    )
+                    if new_system_message:
+                        result_messages = [new_system_message] + result_messages[1:]
+                        logger.info(f"Rebuilt system prompt at compaction for kv_cache_friendly agent {self.agent_id}")
+            return result_messages, was_summarized
         elif self.mode == SummarizationMode.PARTIAL_EVICT_MESSAGE_BUFFER:
             return await self._partial_evict_buffer_summarization(
                 in_context_messages,
@@ -210,7 +223,21 @@ class Summarizer:
         )
 
         updated_in_context_messages = all_in_context_messages[assistant_message_index:]
-        return [all_in_context_messages[0], summary_message_obj] + updated_in_context_messages, True
+
+        # For kv_cache_friendly mode, rebuild the system message with current memory
+        # This is the natural point to "sync" the system prompt with actual memory state
+        system_message = all_in_context_messages[0]
+        if agent_state.kv_cache_friendly:
+            _, new_system_message, _, _ = await self.agent_manager.rebuild_system_prompt_async(
+                agent_id=self.agent_id,
+                actor=self.actor,
+                force=True,
+            )
+            if new_system_message:
+                system_message = new_system_message
+                logger.info(f"Rebuilt system prompt at compaction for kv_cache_friendly agent {self.agent_id}")
+
+        return [system_message, summary_message_obj] + updated_in_context_messages, True
 
     def _static_buffer_summarization(
         self,

@@ -669,6 +669,13 @@ class LettaAgentV2(BaseAgentV2):
         num_messages: int,
         num_archival_memories: int,
     ):
+        # If kv_cache_friendly mode is enabled, skip system prompt rebuilds entirely.
+        # Memory updates are tracked via tool responses, and the system prompt
+        # will only be rebuilt at compaction time.
+        if self.agent_state.kv_cache_friendly:
+            self.logger.debug(f"KV cache friendly mode enabled for agent id={self.agent_state.id}, skipping system prompt rebuild")
+            return in_context_messages
+
         agent_state = await self.agent_manager.refresh_memory_async(agent_state=self.agent_state, actor=self.actor)
 
         tool_constraint_block = None
@@ -750,6 +757,7 @@ class LettaAgentV2(BaseAgentV2):
             previous_message_count=num_messages - len(in_context_messages),
             archival_memory_size=num_archival_memories,
             archive_tags=archive_tags,
+            kv_cache_friendly=agent_state.kv_cache_friendly or False,
         )
 
         diff = united_diff(curr_system_message_text, new_system_message_str)

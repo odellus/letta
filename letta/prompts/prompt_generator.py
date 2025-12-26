@@ -102,6 +102,7 @@ class PromptGenerator:
         previous_message_count: int = 0,
         archival_memory_size: int = 0,
         archive_tags: Optional[List[str]] = None,
+        kv_cache_friendly: bool = False,
     ) -> str:
         """Prepare the final/full system message that will be fed into the LLM API
 
@@ -130,6 +131,17 @@ class PromptGenerator:
             )
 
             full_memory_string = memory_with_sources + "\n\n" + memory_metadata_string
+
+            # Add kv_cache_friendly note if enabled
+            if kv_cache_friendly:
+                kv_cache_note = (
+                    "\n\n<memory_snapshot_note>\n"
+                    "The memory blocks shown above are a snapshot from session initialization or last compaction. "
+                    "When you update memory using memory tools, changes are persisted immediately but reflected in tool responses, not here. "
+                    "Use memory_read(label) to verify the current state of any memory block.\n"
+                    "</memory_snapshot_note>"
+                )
+                full_memory_string += kv_cache_note
 
             # Add to the variables list to inject
             variables[IN_CONTEXT_MEMORY_KEYWORD] = full_memory_string
